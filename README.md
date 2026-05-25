@@ -2,7 +2,7 @@
 
 开箱即用，仅配置域名即可
 
-数据库使用 SQLite
+数据库使用 PostgreSQL
 
 ## 快速开始
 
@@ -25,7 +25,7 @@ cp env.example .env
 export DOMAIN=short.example.com
 export BASE_PATH=/s/
 export PORT=8080
-export DB_PATH=./data/shortlinks.db
+export DATABASE_URL=postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable
 export CODE_LENGTH=4
 ```
 
@@ -55,9 +55,8 @@ curl http://localhost:8080/1
 - `DOMAIN` - 自定义域名（可选，用于生成短链接URL），例如: `short.example.com` 或 `localhost:8080`
 - `BASE_PATH` - 基础路径（可选，默认为空），例如: `/s/` 表示短链接在 `/s/xxx`，留空表示短链接在根路径 `/xxx`
 - `PORT` - 服务端口（可选，默认 8080）
-- `DB_PATH` - 数据库路径（可选，默认 ./data/shortlinks.db）
+- `DATABASE_URL` - PostgreSQL 连接字符串（可选，默认 `postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable`）
 - `CODE_LENGTH` - 短链接码长度（可选，默认 4）
-- `API_KEY` - API Key（可选，如果设置则创建短链接时需要验证），需要在请求头中添加 `X-API-Key` 或 `Authorization: Bearer <key>`
 
 ## API 接口
 
@@ -71,30 +70,11 @@ curl http://localhost:8080/1
 |------|------|------|------|
 | `url` | string | 是 | 需要缩短的原始 URL |
 
-**请求头：**
-
-如果配置了 `API_KEY`，需要在请求头中添加：
-- `X-API-Key: your-api-key` 或
-- `Authorization: Bearer your-api-key`
-
 **请求示例：**
 
 ```bash
-# 基本请求（未配置 API_KEY）
 curl -X POST http://localhost:8080/shorten \
   -H "Content-Type: application/json" \
-  -d '{"url": "https://www.example.com"}'
-
-# 带 API Key 的请求
-curl -X POST http://localhost:8080/shorten \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: your-secret-key" \
-  -d '{"url": "https://www.example.com"}'
-
-# 使用 Authorization 头
-curl -X POST http://localhost:8080/shorten \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer your-secret-key" \
   -d '{"url": "https://www.example.com"}'
 ```
 
@@ -167,6 +147,10 @@ curl http://localhost:8080/health
 }
 ```
 
+### GET /docs - 使用说明
+
+浏览器访问 `http://localhost:8080/docs` 可以查看内置接口说明和 curl 示例。
+
 ## 使用示例
 
 ### 配置自定义域名和路径
@@ -200,8 +184,7 @@ docker run -d \
   -p 8080:8080 \
   -e DOMAIN=short.example.com \
   -e PORT=8080 \
-  -e API_KEY=your-secret-key \
-  -v $(pwd)/data:/app/data \
+  -e DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/go_short?sslmode=disable \
   go-short
 ```
 
@@ -211,6 +194,22 @@ docker run -d \
 version: '3.8'
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: go-short-postgres
+    environment:
+      - POSTGRES_DB=go_short
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - go_short_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d go_short"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   go-short:
     image: jianboo/go-short:latest
     container_name: go-short
@@ -219,14 +218,15 @@ services:
     environment:
       - BASE_PATH=
       - DOMAIN=
-      - API_KEY=
       - CODE_LENGTH=4
-    volumes:
-      - go_short_data:/app/data
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  go_short_data:
+  go_short_pg_data:
     driver: local
 
 ```

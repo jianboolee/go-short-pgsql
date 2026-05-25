@@ -4,7 +4,7 @@ FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
 # 安装依赖
-RUN apk add --no-cache gcc musl-dev sqlite-dev
+RUN apk add --no-cache ca-certificates
 
 # 复制go模块文件
 COPY go.mod go.sum ./
@@ -14,14 +14,13 @@ RUN go mod download
 COPY . .
 
 # 构建应用
-# RUN CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o /app/bin/server main.go
-RUN CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CGO_CFLAGS="-D_LARGEFILE64_SOURCE" go build -a -installsuffix cgo -o /app/bin/server main.go
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o /app/bin/server main.go
 
 # 运行阶段
 FROM alpine:latest
 
 # 安装运行时依赖
-RUN apk --no-cache add ca-certificates tzdata curl sqlite
+RUN apk --no-cache add ca-certificates tzdata curl
 
 WORKDIR /app
 
@@ -31,11 +30,10 @@ COPY --from=builder /app/bin/server /app/server
 
 # 设置默认环境变量
 ENV PORT=8080
-ENV DB_PATH=/app/data/shortlinks.db
+ENV DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
 ENV CODE_LENGTH=4
 ENV DOMAIN=""
 ENV BASE_PATH=""
-ENV API_KEY=""
 
 # # 创建非root用户
 # RUN addgroup -g 1001 -S appgroup && \

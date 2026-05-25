@@ -4,33 +4,32 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	nanoid "github.com/matoous/go-nanoid/v2"
-	"gorm.io/driver/sqlite"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 type ShortLink struct {
 	ID         uint      `gorm:"primaryKey" json:"id"`
 	Code       string    `gorm:"uniqueIndex;not null" json:"code"`
-	URL        string    `gorm:"not null" json:"url" binding:"required"`
+	URL        string    `gorm:"uniqueIndex;not null" json:"url" binding:"required"`
 	VisitCount uint      `gorm:"default:0" json:"visit_count"`
 	CreatedAt  time.Time `json:"created_at"`
 }
 
 type Config struct {
-	Domain     string // 自定义域名，如 short.example.com
-	BasePath   string // 基础路径，如 /s/ 或空字符串
-	Port       string // 服务端口
-	DBPath     string // 数据库路径
-	CodeLength int    // 短链接码长度，默认 4
-	APIKey     string // API Key，如果设置则需要验证
+	Domain      string // 自定义域名，如 short.example.com
+	BasePath    string // 基础路径，如 /s/ 或空字符串
+	Port        string // 服务端口
+	DatabaseURL string // PostgreSQL 连接字符串
+	CodeLength  int    // 短链接码长度，默认 4
 }
 
 var db *gorm.DB
@@ -58,9 +57,9 @@ func loadConfig() {
 		config.Port = "8080"
 	}
 
-	config.DBPath = os.Getenv("DB_PATH")
-	if config.DBPath == "" {
-		config.DBPath = "./data/shortlinks.db"
+	config.DatabaseURL = os.Getenv("DATABASE_URL")
+	if config.DatabaseURL == "" {
+		config.DatabaseURL = buildDatabaseURL()
 	}
 
 	// 读取短链接码长度，默认 4
@@ -75,25 +74,53 @@ func loadConfig() {
 			config.CodeLength = length
 		}
 	}
+}
 
-	// 读取 API Key（可选）
-	config.APIKey = os.Getenv("API_KEY")
+func buildDatabaseURL() string {
+	host := envOrDefault("POSTGRES_HOST", "localhost")
+	port := envOrDefault("POSTGRES_PORT", "5432")
+	user := envOrDefault("POSTGRES_USER", "postgres")
+	password := envOrDefault("POSTGRES_PASSWORD", "postgres")
+	database := envOrDefault("POSTGRES_DB", "go_short")
+	sslMode := envOrDefault("POSTGRES_SSLMODE", "disable")
+
+	dsn := url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(user, password),
+		Host:   fmt.Sprintf("%s:%s", host, port),
+		Path:   "/" + database,
+	}
+
+	query := dsn.Query()
+	query.Set("sslmode", sslMode)
+	dsn.RawQuery = query.Encode()
+
+	return dsn.String()
+}
+
+func envOrDefault(key, fallback string) string {
+	value := os.Getenv(key)
+	if value == "" {
+		return fallback
+	}
+	return value
 }
 
 func initDB() {
-	// 确保数据库目录存在
-	dbDir := filepath.Dir(config.DBPath)
-	if dbDir != "." && dbDir != "" {
-		err := os.MkdirAll(dbDir, 0755)
-		if err != nil {
-			log.Fatalf("创建数据库目录失败: %v", err)
-		}
-	}
-
 	var err error
-	db, err = gorm.Open(sqlite.Open(config.DBPath), &gorm.Config{})
-	if err != nil {
-		log.Fatalf("初始化数据库失败: %v", err)
+	maxRetries := 10
+	for i := 1; i <= maxRetries; i++ {
+		db, err = gorm.Open(postgres.Open(config.DatabaseURL), &gorm.Config{})
+		if err == nil {
+			break
+		}
+
+		if i == maxRetries {
+			log.Fatalf("初始化数据库失败: %v", err)
+		}
+
+		log.Printf("数据库连接失败，准备重试 (%d/%d): %v", i, maxRetries, err)
+		time.Sleep(2 * time.Second)
 	}
 
 	// 自动迁移
@@ -126,26 +153,6 @@ func normalizeURL(raw string) string {
 
 // 创建短链接
 func createShortLink(c *gin.Context) {
-	// 如果配置了 API Key，验证请求中的 Key
-	if config.APIKey != "" {
-		// 从请求头获取 API Key（支持 X-API-Key 或 Authorization）
-		apiKey := c.GetHeader("X-API-Key")
-		if apiKey == "" {
-			// 尝试从 Authorization 头获取（格式：Bearer <key> 或直接 <key>）
-			authHeader := c.GetHeader("Authorization")
-			if authHeader != "" {
-				apiKey = strings.TrimPrefix(authHeader, "Bearer ")
-				apiKey = strings.TrimSpace(apiKey)
-			}
-		}
-
-		// 验证 API Key
-		if apiKey != config.APIKey {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "无效的 API Key"})
-			return
-		}
-	}
-
 	var req struct {
 		URL string `json:"url" binding:"required"`
 	}
@@ -244,6 +251,91 @@ func redirect(c *gin.Context) {
 	c.Redirect(http.StatusMovedPermanently, link.URL)
 }
 
+func docs(c *gin.Context) {
+	domain := config.Domain
+	if domain == "" {
+		domain = c.Request.Host
+	}
+
+	protocol := "http"
+	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
+		protocol = "https"
+	}
+
+	baseURL := fmt.Sprintf("%s://%s", protocol, domain)
+	shortExample := fmt.Sprintf("%s%sabc1", baseURL, config.BasePath)
+
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.String(http.StatusOK, fmt.Sprintf(`<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Go Short API Docs</title>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2937; background: #f8fafc; line-height: 1.6; }
+    main { max-width: 860px; margin: 0 auto; padding: 48px 20px 72px; }
+    h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.2; }
+    h2 { margin-top: 36px; padding-top: 20px; border-top: 1px solid #e5e7eb; font-size: 22px; }
+    p { margin: 8px 0 16px; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    code { background: #eef2f7; color: #0f172a; padding: 2px 5px; border-radius: 5px; }
+    pre { overflow-x: auto; background: #111827; color: #e5e7eb; padding: 16px; border-radius: 8px; }
+    pre code { display: block; background: transparent; color: inherit; padding: 0; border-radius: 0; }
+    table { width: 100%%; border-collapse: collapse; margin: 12px 0 22px; background: #fff; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .muted { color: #64748b; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Go Short API Docs</h1>
+  <p class="muted">用于创建和访问短链接的轻量级接口说明。</p>
+
+  <h2>创建短链接</h2>
+  <p><code>POST /shorten</code></p>
+  <pre><code>curl -X POST %s/shorten \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://www.example.com"}'</code></pre>
+
+  <table>
+    <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>url</code></td><td>string</td><td>是</td><td>需要缩短的原始 URL。</td></tr>
+    </tbody>
+  </table>
+
+  <p>响应示例：</p>
+  <pre><code>{
+  "code": "abc1",
+  "short_url": "%s",
+  "url": "https://www.example.com",
+  "visit_count": 0
+}</code></pre>
+
+  <h2>访问短链接</h2>
+  <p><code>GET /:code</code></p>
+  <pre><code>curl -L %s</code></pre>
+
+  <h2>健康检查</h2>
+  <p><code>GET /health</code></p>
+  <pre><code>curl %s/health</code></pre>
+
+  <h2>错误响应</h2>
+  <table>
+    <thead><tr><th>状态码</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>400</td><td>请求体格式错误或缺少 <code>url</code>。</td></tr>
+      <tr><td>404</td><td>短链接不存在。</td></tr>
+      <tr><td>500</td><td>生成短链接或数据库操作失败。</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>`, baseURL, shortExample, shortExample, baseURL))
+}
+
 func main() {
 	// 加载配置
 	loadConfig()
@@ -257,11 +349,14 @@ func main() {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
+	// 使用说明
+	r.GET("/docs", docs)
+
 	// 创建短链接
 	r.POST("/shorten", createShortLink)
 
-	// 无基础路径，直接在根路径
-	r.GET("/:code", redirect)
+	// 短链接访问路径
+	r.GET(config.BasePath+":code", redirect)
 
 	addr := ":" + config.Port
 	fmt.Printf("服务启动在 %s\n", addr)

@@ -32,7 +32,7 @@ dev: ## 开发模式运行（使用 air 热重载）
 	fi
 	@if [ -f .env ]; then \
 		echo "加载 .env 文件..."; \
-		export $$(grep -v '^#' .env | grep -v '^$$' | xargs) && air; \
+		set -a; . ./.env; set +a; air; \
 	else \
 		air; \
 	fi
