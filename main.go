@@ -131,6 +131,54 @@ func requireAPISecret(c *gin.Context) bool {
 	return true
 }
 
+func wantsJSON(c *gin.Context) bool {
+	accept := c.GetHeader("Accept")
+	contentType := c.GetHeader("Content-Type")
+
+	if strings.Contains(contentType, "application/json") {
+		return true
+	}
+
+	if strings.Contains(accept, "application/json") {
+		return true
+	}
+
+	return false
+}
+
+func renderShortLinkNotFound(c *gin.Context) {
+	if wantsJSON(c) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "短链接不存在"})
+		return
+	}
+
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.String(http.StatusNotFound, `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>短链接不存在</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #f7fafc; }
+    main { width: min(560px, calc(100vw - 40px)); }
+    .status { margin: 0 0 12px; color: #64748b; font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 34px; line-height: 1.18; letter-spacing: 0; }
+    p { margin: 14px 0 0; color: #475569; font-size: 16px; line-height: 1.7; }
+    a { display: inline-flex; margin-top: 24px; color: #0f766e; font-weight: 600; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="status">404 Not Found</p>
+  <h1>链接不存在</h1>
+  <p>这个链接可能已经被删除，或者链接地址输入有误。</p>
+</main>
+</body>
+</html>`)
+}
+
 func initDB() {
 	var err error
 	maxRetries := 10
@@ -270,7 +318,7 @@ func redirect(c *gin.Context) {
 	code := c.Param("code")
 	var link ShortLink
 	if err := db.Where("code = ?", code).First(&link).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "短链接不存在"})
+		renderShortLinkNotFound(c)
 		return
 	}
 
@@ -278,6 +326,11 @@ func redirect(c *gin.Context) {
 	db.Model(&link).Update("visit_count", gorm.Expr("visit_count + 1"))
 
 	c.Redirect(http.StatusMovedPermanently, link.URL)
+}
+
+func root(c *gin.Context) {
+	c.Header("Content-Type", "text/plain; charset=utf-8")
+	c.String(http.StatusOK, "URL shortener service\nDocs: /docs\nHealth: /health\n")
 }
 
 func docs(c *gin.Context) {
@@ -375,6 +428,9 @@ func main() {
 	initDB()
 
 	r := gin.Default()
+
+	// 根路径
+	r.GET("/", root)
 
 	// 健康检查
 	r.GET("/health", func(c *gin.Context) {
