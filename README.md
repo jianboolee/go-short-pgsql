@@ -211,7 +211,7 @@ services:
     restart: unless-stopped
 
   go-short:
-    image: jianboo/go-short:latest
+    image: jianboo/go-short-gpsql:latest
     container_name: go-short
     ports:
       - "8100:8080"
@@ -237,17 +237,16 @@ docker-compose up -d
 ```
 
 
-# 1. 构建镜像
-docker build -t go-short .
-
-# 2. 标记镜像（替换 jianboo 为你的用户名）
-docker tag go-short jianboo/go-short:latest
-
-# 3. 登录 Docker Hub
+### 构建并推送 Docker Hub
+```bash
+# 先登录 Docker Hub
 docker login
 
-# 4. 推送镜像
-docker push jianboo/go-short:latest
+# 构建并推送 jianboo/go-short-gpsql:latest
+make docker-release
+
+# 指定版本号
+make docker-release DOCKER_TAG=v1.0.0
 ```
 
 ## Nginx 配置

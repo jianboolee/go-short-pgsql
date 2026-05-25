@@ -1,12 +1,11 @@
-.PHONY: dev build clean help docker-build docker-tag docker-push docker-push-all
+.PHONY: dev build clean help docker-build docker-tag docker-push docker-push-all docker-release
 
 # 二进制文件名
 BINARY_NAME=go-short
 BIN_DIR=bin
 
 # Docker 配置
-DOCKER_USERNAME ?= jianboo
-DOCKER_IMAGE = $(DOCKER_USERNAME)/go-short
+DOCKER_IMAGE ?= jianboo/go-short-gpsql
 DOCKER_TAG ?= latest
 
 help: ## 显示帮助信息
@@ -15,13 +14,15 @@ help: ## 显示帮助信息
 	@echo "  make build          - 编译项目到 $(BIN_DIR)/ 目录"
 	@echo "  make clean          - 清理编译文件"
 	@echo "  make docker-build   - 构建 Docker 镜像"
-	@echo "  make docker-tag     - 标记 Docker 镜像（需要设置 DOCKER_USERNAME）"
+	@echo "  make docker-tag     - 标记本地 Docker 镜像"
 	@echo "  make docker-push    - 推送 Docker 镜像到 Docker Hub（需要先 docker-login）"
-	@echo "  make docker-push-all - 构建、标记并推送镜像（一键操作）"
+	@echo "  make docker-push-all - 构建并推送镜像（一键操作）"
+	@echo "  make docker-release - 构建并直接推送到 Docker Hub"
 	@echo ""
 	@echo "Docker 使用示例:"
-	@echo "  make docker-build DOCKER_USERNAME=your-username"
-	@echo "  make docker-push-all DOCKER_USERNAME=your-username DOCKER_TAG=v1.0.0"
+	@echo "  make docker-release"
+	@echo "  make docker-release DOCKER_TAG=v1.0.0"
+	@echo "  make docker-release DOCKER_IMAGE=your-username/go-short-gpsql DOCKER_TAG=v1.0.0"
 	@echo "  make help   - 显示帮助信息"
 
 dev: ## 开发模式运行（使用 air 热重载）
@@ -54,31 +55,30 @@ clean: ## 清理编译文件
 docker-build: ## 构建 Docker 镜像
 	@echo "构建 Docker 镜像..."
 	@echo "注意: 如果构建失败，请确保 Docker 支持多平台构建"
-	docker build --platform linux/amd64 -t $(BINARY_NAME):$(DOCKER_TAG) .
-	@echo "构建完成！镜像名称: $(BINARY_NAME):$(DOCKER_TAG)"
+	docker build --platform linux/amd64 -t $(DOCKER_IMAGE):$(DOCKER_TAG) .
+	@echo "构建完成！镜像名称: $(DOCKER_IMAGE):$(DOCKER_TAG)"
 
 docker-tag: ## 标记 Docker 镜像
 	@echo "标记 Docker 镜像..."
-	@if [ "$(DOCKER_USERNAME)" = "your-username" ]; then \
-		echo "错误: 请设置 DOCKER_USERNAME 环境变量"; \
-		echo "例如: make docker-tag DOCKER_USERNAME=your-username"; \
-		exit 1; \
-	fi
 	docker tag $(BINARY_NAME):$(DOCKER_TAG) $(DOCKER_IMAGE):$(DOCKER_TAG)
 	@echo "标记完成！镜像名称: $(DOCKER_IMAGE):$(DOCKER_TAG)"
 
 docker-push: ## 推送 Docker 镜像到 Docker Hub
 	@echo "推送 Docker 镜像到 Docker Hub..."
-	@if [ "$(DOCKER_USERNAME)" = "your-username" ]; then \
-		echo "错误: 请设置 DOCKER_USERNAME 环境变量"; \
-		echo "例如: make docker-push DOCKER_USERNAME=your-username"; \
-		exit 1; \
-	fi
 	@echo "请确保已经登录 Docker Hub (docker login)"
 	docker push $(DOCKER_IMAGE):$(DOCKER_TAG)
 	@echo "推送完成！镜像地址: https://hub.docker.com/r/$(DOCKER_IMAGE)"
 
-docker-push-all: docker-build docker-tag docker-push ## 构建、标记并推送镜像（一键操作）
-	@echo "✅ 完成！镜像已推送到 Docker Hub"
+docker-push-all: docker-build docker-push ## 构建并推送镜像（一键操作）
+	@echo "完成！镜像已推送到 Docker Hub"
+	@echo "镜像地址: https://hub.docker.com/r/$(DOCKER_IMAGE)"
+	@echo "拉取命令: docker pull $(DOCKER_IMAGE):$(DOCKER_TAG)"
+
+docker-release: ## 构建并直接推送 Docker 镜像
+	@echo "构建并推送 Docker 镜像: $(DOCKER_IMAGE):$(DOCKER_TAG)"
+	@echo "请确保已经登录 Docker Hub (docker login)"
+	docker build --platform linux/amd64 -t $(DOCKER_IMAGE):$(DOCKER_TAG) .
+	docker push $(DOCKER_IMAGE):$(DOCKER_TAG)
+	@echo "完成！镜像已推送到 Docker Hub"
 	@echo "镜像地址: https://hub.docker.com/r/$(DOCKER_IMAGE)"
 	@echo "拉取命令: docker pull $(DOCKER_IMAGE):$(DOCKER_TAG)"

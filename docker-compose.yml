@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
 
   go-short:
-    image: jianboo/go-short:latest
+    image: jianboo/go-short-gpsql:latest
     container_name: go-short
     ports:
       - "8100:8080"
