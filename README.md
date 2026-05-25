@@ -53,7 +53,7 @@ curl http://localhost:8080/1
 
 ## 环境变量配置
 
-- `DOMAIN` - 自定义域名（可选，用于生成短链接URL），例如: `short.example.com` 或 `localhost:8080`
+- `DOMAIN` - 自定义域名（可选，用于生成短链接URL），例如: `short.example.com`、`localhost:8080` 或 `https://s.example.com`
 - `BASE_PATH` - 基础路径（可选，默认为空），例如: `/s/` 表示短链接在 `/s/xxx`，留空表示短链接在根路径 `/xxx`
 - `PORT` - 服务端口（可选，默认 8080）
 - `DATABASE_URL` - PostgreSQL 连接字符串（可选，默认 `postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable`）

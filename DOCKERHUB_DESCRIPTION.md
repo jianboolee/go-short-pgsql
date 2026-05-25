@@ -118,7 +118,7 @@ http://localhost:8100/docs
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `PORT` | 服务端口 | `8080` |
-| `DOMAIN` | 生成短链接时使用的域名 | 当前请求 Host |
+| `DOMAIN` | 生成短链接时使用的域名，可填 `s.example.com` 或 `https://s.example.com` | 当前请求 Host |
 | `BASE_PATH` | 短链接基础路径，例如 `/s/` | `/` |
 | `DATABASE_URL` | PostgreSQL 连接字符串 | `postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable` |
 | `CODE_LENGTH` | 短链接码长度 | `4` |

@@ -224,6 +224,27 @@ func normalizeURL(raw string) string {
 	return "//" + raw
 }
 
+func requestBaseURL(c *gin.Context) string {
+	if config.Domain != "" {
+		domain := strings.TrimRight(config.Domain, "/")
+		if strings.Contains(domain, "://") {
+			return domain
+		}
+
+		return fmt.Sprintf("%s://%s", requestProtocol(c), domain)
+	}
+
+	return fmt.Sprintf("%s://%s", requestProtocol(c), c.Request.Host)
+}
+
+func requestProtocol(c *gin.Context) string {
+	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
+		return "https"
+	}
+
+	return "http"
+}
+
 // 创建短链接
 func createShortLink(c *gin.Context) {
 	if !requireAPISecret(c) {
@@ -289,22 +310,10 @@ func createShortLink(c *gin.Context) {
 		return
 	}
 
-	// 生成短链接URL
-	protocol := "http"
-	if c.Request.TLS != nil {
-		protocol = "https"
-	}
-
-	// 如果自定义域名为空，使用当前请求的 Host
-	domain := config.Domain
-	if domain == "" {
-		domain = c.Request.Host
-	}
-
 	// 确保 BASE_PATH 正确处理（如果为空，使用 /）
 	basePath := config.BasePath
 
-	shortURL := fmt.Sprintf("%s://%s%s%s", protocol, domain, basePath, code)
+	shortURL := fmt.Sprintf("%s%s%s", requestBaseURL(c), basePath, code)
 	c.JSON(http.StatusOK, gin.H{
 		"code":        code,
 		"short_url":   shortURL,
@@ -334,17 +343,7 @@ func root(c *gin.Context) {
 }
 
 func docs(c *gin.Context) {
-	domain := config.Domain
-	if domain == "" {
-		domain = c.Request.Host
-	}
-
-	protocol := "http"
-	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
-		protocol = "https"
-	}
-
-	baseURL := fmt.Sprintf("%s://%s", protocol, domain)
+	baseURL := requestBaseURL(c)
 	shortExample := fmt.Sprintf("%s%sabc1", baseURL, config.BasePath)
 
 	c.Header("Content-Type", "text/html; charset=utf-8")
