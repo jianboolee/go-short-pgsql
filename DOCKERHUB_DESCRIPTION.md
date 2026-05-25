@@ -26,7 +26,39 @@ docker run -d \
 http://localhost:8080/docs
 ```
 
-## 使用 Docker Compose 运行
+## 使用 Docker Compose 运行（已有 PostgreSQL）
+
+```yaml
+version: '3.8'
+
+services:
+  go-short:
+    image: jianboo/go-short-gpsql:latest
+    container_name: go-short
+    ports:
+      - "8100:8080"
+    environment:
+      - BASE_PATH=
+      - DOMAIN=
+      - CODE_LENGTH=4
+      - API_SECRET=
+      - DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/go_short?sslmode=disable
+    restart: unless-stopped
+```
+
+启动：
+
+```bash
+docker compose up -d
+```
+
+访问：
+
+```bash
+http://localhost:8100/docs
+```
+
+## 使用 Docker Compose 运行（包含 PostgreSQL）
 
 ```yaml
 version: '3.8'
