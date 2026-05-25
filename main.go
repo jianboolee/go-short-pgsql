@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"fmt"
 	"log"
 	"net/http"
@@ -30,6 +31,7 @@ type Config struct {
 	Port        string // 服务端口
 	DatabaseURL string // PostgreSQL 连接字符串
 	CodeLength  int    // 短链接码长度，默认 4
+	APISecret   string // API Secret，如果设置则创建短链接时需要验证
 }
 
 var db *gorm.DB
@@ -61,6 +63,8 @@ func loadConfig() {
 	if config.DatabaseURL == "" {
 		config.DatabaseURL = buildDatabaseURL()
 	}
+
+	config.APISecret = os.Getenv("API_SECRET")
 
 	// 读取短链接码长度，默认 4
 	codeLengthStr := os.Getenv("CODE_LENGTH")
@@ -104,6 +108,27 @@ func envOrDefault(key, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+func requireAPISecret(c *gin.Context) bool {
+	if config.APISecret == "" {
+		return true
+	}
+
+	apiSecret := c.GetHeader("X-API-Secret")
+	if apiSecret == "" {
+		authHeader := c.GetHeader("Authorization")
+		if strings.HasPrefix(authHeader, "Bearer ") {
+			apiSecret = strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+		}
+	}
+
+	if subtle.ConstantTimeCompare([]byte(apiSecret), []byte(config.APISecret)) != 1 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "无效的 API Secret"})
+		return false
+	}
+
+	return true
 }
 
 func initDB() {
@@ -153,6 +178,10 @@ func normalizeURL(raw string) string {
 
 // 创建短链接
 func createShortLink(c *gin.Context) {
+	if !requireAPISecret(c) {
+		return
+	}
+
 	var req struct {
 		URL string `json:"url" binding:"required"`
 	}
@@ -295,8 +324,10 @@ func docs(c *gin.Context) {
 
   <h2>创建短链接</h2>
   <p><code>POST /shorten</code></p>
+  <p>如果服务配置了 <code>API_SECRET</code>，请求需要包含 <code>X-API-Secret</code> 请求头。</p>
   <pre><code>curl -X POST %s/shorten \
   -H "Content-Type: application/json" \
+  -H "X-API-Secret: your-secret" \
   -d '{"url": "https://www.example.com"}'</code></pre>
 
   <table>
@@ -327,6 +358,7 @@ func docs(c *gin.Context) {
     <thead><tr><th>状态码</th><th>说明</th></tr></thead>
     <tbody>
       <tr><td>400</td><td>请求体格式错误或缺少 <code>url</code>。</td></tr>
+      <tr><td>401</td><td><code>API_SECRET</code> 已配置，但请求没有提供正确的 API Secret。</td></tr>
       <tr><td>404</td><td>短链接不存在。</td></tr>
       <tr><td>500</td><td>生成短链接或数据库操作失败。</td></tr>
     </tbody>

@@ -141,7 +141,7 @@ server {
         # CORS 支持（如果需要）
         # add_header Access-Control-Allow-Origin *;
         # add_header Access-Control-Allow-Methods "GET, POST, OPTIONS";
-        # add_header Access-Control-Allow-Headers "Content-Type";
+        # add_header Access-Control-Allow-Headers "Content-Type, X-API-Secret";
     }
 
     # 短链接访问 - 二级目录
@@ -218,10 +218,12 @@ server {
 # DOMAIN=short.example.com
 # PORT=8080
 # DATABASE_URL=postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable
+# API_SECRET=your-secret (可选)
 #
 # 示例 2 和 3 (二级目录) 需要的环境变量：
 # DOMAIN=example.com
 # BASE_PATH=/s/
 # PORT=8080
 # DATABASE_URL=postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable
+# API_SECRET=your-secret (可选)
 #

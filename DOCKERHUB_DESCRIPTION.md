@@ -15,6 +15,7 @@ docker run -d \
   --name go-short \
   -p 8080:8080 \
   -e DOMAIN=short.example.com \
+  -e API_SECRET= \
   -e DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/go_short?sslmode=disable \
   jianboo/go-short-gpsql:latest
 ```
@@ -56,6 +57,7 @@ services:
       - BASE_PATH=
       - DOMAIN=
       - CODE_LENGTH=4
+      - API_SECRET=
       - DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
     depends_on:
       postgres:
@@ -88,12 +90,22 @@ http://localhost:8100/docs
 | `BASE_PATH` | 短链接基础路径，例如 `/s/` | `/` |
 | `DATABASE_URL` | PostgreSQL 连接字符串 | `postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable` |
 | `CODE_LENGTH` | 短链接码长度 | `4` |
+| `API_SECRET` | API Secret；为空时不限制，设置后创建短链接需要 `X-API-Secret` 请求头 | 空 |
 
 ## 创建短链接
 
 ```bash
 curl -X POST http://localhost:8080/shorten \
   -H "Content-Type: application/json" \
+  -d '{"url": "https://www.example.com"}'
+```
+
+如果配置了 `API_SECRET`：
+
+```bash
+curl -X POST http://localhost:8080/shorten \
+  -H "Content-Type: application/json" \
+  -H "X-API-Secret: your-secret" \
   -d '{"url": "https://www.example.com"}'
 ```
 

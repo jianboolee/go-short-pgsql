@@ -32,6 +32,7 @@ COPY --from=builder /app/bin/server /app/server
 ENV PORT=8080
 ENV DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
 ENV CODE_LENGTH=4
+ENV API_SECRET=""
 ENV DOMAIN=""
 ENV BASE_PATH=""
 

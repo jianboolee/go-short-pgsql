@@ -26,6 +26,7 @@ services:
       - BASE_PATH=
       - DOMAIN=
       - CODE_LENGTH=4
+      - API_SECRET=
       - DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
     depends_on:
       postgres:
