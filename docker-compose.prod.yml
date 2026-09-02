@@ -1,0 +1,52 @@
+# 生产环境 Docker Compose —— 用于 Portainer Stacks 部署
+#
+# 数据库使用外部 PostgreSQL（通过 POSTGRES_* 环境变量连接），不随 Stack 启动。
+# 部署前请确保镜像已构建并推送到仓库（见 Makefile 的 make docker-release）。
+#
+# 需在 Portainer Stack 的「环境变量」（或 .env）中配置：
+#   必填：
+#     DOMAIN             生成短链接时使用的域名，例如 https://s.example.com 或 s.example.com
+#     POSTGRES_HOST      PostgreSQL 主机地址
+#     POSTGRES_PASSWORD  PostgreSQL 密码
+#   可选（有默认值）：
+#     IMAGE              镜像，默认 jianboo/go-short-gpsql:latest
+#     HOST_PORT          宿主机映射端口，默认 38100
+#     BASE_PATH          短链接基础路径，默认空（根路径 /）
+#     CODE_LENGTH        短链接码长度，默认 4
+#     API_SECRET         API 密钥，默认空（不限制创建）
+#     POSTGRES_PORT      默认 5432
+#     POSTGRES_USER      默认 postgres
+#     POSTGRES_DB        默认 go_short
+#     POSTGRES_SSLMODE   默认 disable
+
+version: "3.8"
+
+services:
+  go-short:
+    image: ${IMAGE:-jianboo/go-short-gpsql:latest}
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-38100}:8080"
+    environment:
+      - DOMAIN=${DOMAIN}
+      - BASE_PATH=${BASE_PATH:-}
+      - PORT=8080
+      - CODE_LENGTH=${CODE_LENGTH:-4}
+      - API_SECRET=${API_SECRET:-}
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-go_short}
+      - POSTGRES_SSLMODE=${POSTGRES_SSLMODE:-disable}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
