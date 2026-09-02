@@ -317,8 +317,8 @@ func redirect(c *gin.Context) {
 		return
 	}
 
-	// 增加访问次数
-	db.Model(&link).Update("visit_count", gorm.Expr("visit_count + 1"))
+	// 增加访问次数（暂时注释掉，减轻数据库写压力）
+	// db.Model(&link).Update("visit_count", gorm.Expr("visit_count + 1"))
 
 	c.Redirect(http.StatusMovedPermanently, link.URL)
 }
