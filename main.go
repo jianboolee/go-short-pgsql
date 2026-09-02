@@ -2,7 +2,9 @@ package main
 
 import (
 	"crypto/subtle"
+	"embed"
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"net/url"
@@ -16,6 +18,12 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
+
+//go:embed templates
+var templatesFS embed.FS
+
+// pageTemplates 启动时解析一次，供各处理函数复用
+var pageTemplates = template.Must(template.ParseFS(templatesFS, "templates/*.html"))
 
 type ShortLink struct {
 	ID         uint      `gorm:"primaryKey" json:"id"`
@@ -150,30 +158,10 @@ func renderShortLinkNotFound(c *gin.Context) {
 	}
 
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.String(http.StatusNotFound, `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>短链接不存在</title>
-  <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #f7fafc; }
-    main { width: min(560px, calc(100vw - 40px)); }
-    .status { margin: 0 0 12px; color: #64748b; font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-    h1 { margin: 0; font-size: 34px; line-height: 1.18; letter-spacing: 0; }
-    p { margin: 14px 0 0; color: #475569; font-size: 16px; line-height: 1.7; }
-    a { display: inline-flex; margin-top: 24px; color: #0f766e; font-weight: 600; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-  </style>
-</head>
-<body>
-<main>
-  <p class="status">404 Not Found</p>
-  <h1>链接不存在</h1>
-  <p>这个链接可能已经被删除，或者链接地址输入有误。</p>
-</main>
-</body>
-</html>`)
+	c.Status(http.StatusNotFound)
+	if err := pageTemplates.ExecuteTemplate(c.Writer, "not_found.html", nil); err != nil {
+		log.Printf("渲染 404 页面失败: %v", err)
+	}
 }
 
 func initDB() {
@@ -335,86 +323,28 @@ func redirect(c *gin.Context) {
 }
 
 func root(c *gin.Context) {
-	c.Header("Content-Type", "text/plain; charset=utf-8")
-	c.String(http.StatusOK, "URL shortener service\nDocs: /docs\nHealth: /health\n")
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	if err := pageTemplates.ExecuteTemplate(c.Writer, "home.html", nil); err != nil {
+		log.Printf("渲染首页失败: %v", err)
+	}
 }
 
 func docs(c *gin.Context) {
 	baseURL := requestBaseURL(c)
 	shortExample := fmt.Sprintf("%s%sabc1", baseURL, config.BasePath)
 
+	data := struct {
+		BaseURL      string
+		ShortExample string
+	}{
+		BaseURL:      baseURL,
+		ShortExample: shortExample,
+	}
+
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.String(http.StatusOK, fmt.Sprintf(`<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Go Short API Docs</title>
-  <style>
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2937; background: #f8fafc; line-height: 1.6; }
-    main { max-width: 860px; margin: 0 auto; padding: 48px 20px 72px; }
-    h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.2; }
-    h2 { margin-top: 36px; padding-top: 20px; border-top: 1px solid #e5e7eb; font-size: 22px; }
-    p { margin: 8px 0 16px; }
-    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    code { background: #eef2f7; color: #0f172a; padding: 2px 5px; border-radius: 5px; }
-    pre { overflow-x: auto; background: #111827; color: #e5e7eb; padding: 16px; border-radius: 8px; }
-    pre code { display: block; background: transparent; color: inherit; padding: 0; border-radius: 0; }
-    table { width: 100%%; border-collapse: collapse; margin: 12px 0 22px; background: #fff; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-    th { background: #f1f5f9; font-weight: 600; }
-    .muted { color: #64748b; }
-  </style>
-</head>
-<body>
-<main>
-  <h1>Go Short API Docs</h1>
-  <p class="muted">用于创建和访问短链接的轻量级接口说明。</p>
-
-  <h2>创建短链接</h2>
-  <p><code>POST /shorten</code></p>
-  <p>如果服务配置了 <code>API_SECRET</code>，请求需要包含 <code>X-API-Secret</code> 请求头。</p>
-  <pre><code>curl -X POST %s/shorten \
-  -H "Content-Type: application/json" \
-  -H "X-API-Secret: your-secret" \
-  -d '{"url": "https://www.example.com"}'</code></pre>
-
-  <table>
-    <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
-    <tbody>
-      <tr><td><code>url</code></td><td>string</td><td>是</td><td>需要缩短的原始 URL。</td></tr>
-    </tbody>
-  </table>
-
-  <p>响应示例：</p>
-  <pre><code>{
-  "code": "abc1",
-  "short_url": "%s",
-  "url": "https://www.example.com",
-  "visit_count": 0
-}</code></pre>
-
-  <h2>访问短链接</h2>
-  <p><code>GET /:code</code></p>
-  <pre><code>curl -L %s</code></pre>
-
-  <h2>健康检查</h2>
-  <p><code>GET /health</code></p>
-  <pre><code>curl %s/health</code></pre>
-
-  <h2>错误响应</h2>
-  <table>
-    <thead><tr><th>状态码</th><th>说明</th></tr></thead>
-    <tbody>
-      <tr><td>400</td><td>请求体格式错误或缺少 <code>url</code>。</td></tr>
-      <tr><td>401</td><td><code>API_SECRET</code> 已配置，但请求没有提供正确的 API Secret。</td></tr>
-      <tr><td>404</td><td>短链接不存在。</td></tr>
-      <tr><td>500</td><td>生成短链接或数据库操作失败。</td></tr>
-    </tbody>
-  </table>
-</main>
-</body>
-</html>`, baseURL, shortExample, shortExample, baseURL))
+	if err := pageTemplates.ExecuteTemplate(c.Writer, "docs.html", data); err != nil {
+		log.Printf("渲染文档页失败: %v", err)
+	}
 }
 
 func main() {
