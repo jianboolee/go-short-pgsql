@@ -25,7 +25,11 @@ cp env.example .env
 export DOMAIN=short.example.com
 export BASE_PATH=/s/
 export PORT=8080
-export DATABASE_URL=postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable
+export POSTGRES_HOST=localhost
+export POSTGRES_PORT=5432
+export POSTGRES_USER=postgres
+export POSTGRES_PASSWORD=postgres
+export POSTGRES_DB=go_short
 export CODE_LENGTH=4
 export API_SECRET=
 ```
@@ -56,7 +60,12 @@ curl http://localhost:8080/1
 - `DOMAIN` - 自定义域名（可选，用于生成短链接URL），例如: `short.example.com`、`localhost:8080` 或 `https://s.example.com`
 - `BASE_PATH` - 基础路径（可选，默认为空），例如: `/s/` 表示短链接在 `/s/xxx`，留空表示短链接在根路径 `/xxx`
 - `PORT` - 服务端口（可选，默认 8080）
-- `DATABASE_URL` - PostgreSQL 连接字符串（可选，默认 `postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable`）
+- `POSTGRES_HOST` - PostgreSQL 主机（可选，默认 `localhost`）
+- `POSTGRES_PORT` - PostgreSQL 端口（可选，默认 `5432`）
+- `POSTGRES_USER` - PostgreSQL 用户名（可选，默认 `postgres`）
+- `POSTGRES_PASSWORD` - PostgreSQL 密码（可选，默认 `postgres`）
+- `POSTGRES_DB` - PostgreSQL 数据库名（可选，默认 `go_short`）
+- `POSTGRES_SSLMODE` - PostgreSQL SSL 模式（可选，默认 `disable`）
 - `CODE_LENGTH` - 短链接码长度（可选，默认 4）
 - `API_SECRET` - API Secret（可选，默认空；如果设置，创建短链接时需要请求头 `X-API-Secret`）
 
@@ -193,7 +202,11 @@ docker run -d \
   -e DOMAIN=short.example.com \
   -e PORT=8080 \
   -e API_SECRET= \
-  -e DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/go_short?sslmode=disable \
+  -e POSTGRES_HOST=host.docker.internal \
+  -e POSTGRES_PORT=5432 \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=go_short \
   go-short
 ```
 
@@ -229,7 +242,11 @@ services:
       - DOMAIN=
       - CODE_LENGTH=4
       - API_SECRET=
-      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=go_short
     depends_on:
       postgres:
         condition: service_healthy

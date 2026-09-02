@@ -30,7 +30,12 @@ COPY --from=builder /app/bin/server /app/server
 
 # 设置默认环境变量
 ENV PORT=8080
-ENV DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
+ENV POSTGRES_HOST=postgres
+ENV POSTGRES_PORT=5432
+ENV POSTGRES_USER=postgres
+ENV POSTGRES_PASSWORD=postgres
+ENV POSTGRES_DB=go_short
+ENV POSTGRES_SSLMODE=disable
 ENV CODE_LENGTH=4
 ENV API_SECRET=""
 ENV DOMAIN=""

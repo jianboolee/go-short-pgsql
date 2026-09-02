@@ -29,7 +29,7 @@ type Config struct {
 	Domain      string // 自定义域名，如 short.example.com
 	BasePath    string // 基础路径，如 /s/ 或空字符串
 	Port        string // 服务端口
-	DatabaseURL string // PostgreSQL 连接字符串
+	DatabaseURL string // PostgreSQL 连接字符串（由 POSTGRES_* 拆分配置生成）
 	CodeLength  int    // 短链接码长度，默认 4
 	APISecret   string // API Secret，如果设置则创建短链接时需要验证
 }
@@ -59,10 +59,7 @@ func loadConfig() {
 		config.Port = "8080"
 	}
 
-	config.DatabaseURL = os.Getenv("DATABASE_URL")
-	if config.DatabaseURL == "" {
-		config.DatabaseURL = buildDatabaseURL()
-	}
+	config.DatabaseURL = buildDatabaseURL()
 
 	config.APISecret = os.Getenv("API_SECRET")
 
@@ -181,7 +178,7 @@ func renderShortLinkNotFound(c *gin.Context) {
 
 func initDB() {
 	var err error
-	maxRetries := 10
+	maxRetries := 3
 	for i := 1; i <= maxRetries; i++ {
 		db, err = gorm.Open(postgres.Open(config.DatabaseURL), &gorm.Config{})
 		if err == nil {

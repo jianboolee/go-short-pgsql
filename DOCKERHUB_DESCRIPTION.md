@@ -16,7 +16,11 @@ docker run -d \
   -p 8080:8080 \
   -e DOMAIN=short.example.com \
   -e API_SECRET= \
-  -e DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/go_short?sslmode=disable \
+  -e POSTGRES_HOST=host.docker.internal \
+  -e POSTGRES_PORT=5432 \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=go_short \
   jianboo/go-short-gpsql:latest
 ```
 
@@ -42,7 +46,11 @@ services:
       - DOMAIN=
       - CODE_LENGTH=4
       - API_SECRET=
-      - DATABASE_URL=postgres://postgres:postgres@host.docker.internal:5432/go_short?sslmode=disable
+      - POSTGRES_HOST=host.docker.internal
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=go_short
     restart: unless-stopped
 ```
 
@@ -90,7 +98,11 @@ services:
       - DOMAIN=
       - CODE_LENGTH=4
       - API_SECRET=
-      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/go_short?sslmode=disable
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=go_short
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,7 +132,12 @@ http://localhost:8100/docs
 | `PORT` | 服务端口 | `8080` |
 | `DOMAIN` | 生成短链接时使用的域名，可填 `s.example.com` 或 `https://s.example.com` | 当前请求 Host |
 | `BASE_PATH` | 短链接基础路径，例如 `/s/` | `/` |
-| `DATABASE_URL` | PostgreSQL 连接字符串 | `postgres://postgres:postgres@localhost:5432/go_short?sslmode=disable` |
+| `POSTGRES_HOST` | PostgreSQL 主机 | `localhost` |
+| `POSTGRES_PORT` | PostgreSQL 端口 | `5432` |
+| `POSTGRES_USER` | PostgreSQL 用户名 | `postgres` |
+| `POSTGRES_PASSWORD` | PostgreSQL 密码 | `postgres` |
+| `POSTGRES_DB` | PostgreSQL 数据库名 | `go_short` |
+| `POSTGRES_SSLMODE` | PostgreSQL SSL 模式 | `disable` |
 | `CODE_LENGTH` | 短链接码长度 | `4` |
 | `API_SECRET` | API Secret；为空时不限制，设置后创建短链接需要 `X-API-Secret` 请求头 | 空 |
 
