@@ -22,8 +22,9 @@ import (
 //go:embed templates
 var templatesFS embed.FS
 
-// pageTemplates 启动时解析一次，供各处理函数复用
-var pageTemplates = template.Must(template.ParseFS(templatesFS, "templates/*.html"))
+// pageTemplates 启动时解析一次，供各处理函数复用。
+// 注意：create.html 是静态 Vue 页面（含 {{ }} 语法），不在此解析，由 renderCreatePage 以原始内容输出。
+var pageTemplates = template.Must(template.ParseFS(templatesFS, "templates/home.html", "templates/not_found.html", "templates/docs.html"))
 
 type ShortLink struct {
 	ID         uint      `gorm:"primaryKey" json:"id"`
@@ -329,6 +330,16 @@ func root(c *gin.Context) {
 	}
 }
 
+// renderCreatePage 输出单页生成器（静态 Vue 页面）
+func renderCreatePage(c *gin.Context) {
+	data, err := templatesFS.ReadFile("templates/create.html")
+	if err != nil {
+		c.String(http.StatusInternalServerError, "页面资源缺失")
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", data)
+}
+
 func docs(c *gin.Context) {
 	baseURL := requestBaseURL(c)
 	shortExample := fmt.Sprintf("%s%sabc1", baseURL, config.BasePath)
@@ -365,6 +376,9 @@ func main() {
 
 	// 使用说明
 	r.GET("/docs", docs)
+
+	// 短链接生成器（图形界面）
+	r.GET("/create", renderCreatePage)
 
 	// 创建短链接
 	r.POST("/shorten", createShortLink)

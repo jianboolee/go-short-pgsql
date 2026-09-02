@@ -7,3 +7,4 @@ bin/
 .env
 tmp/
 build-errors.log
+*.env
