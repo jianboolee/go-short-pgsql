@@ -70,6 +70,84 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+func TestEnvBool(t *testing.T) {
+	cases := []struct {
+		value    string
+		fallback bool
+		want     bool
+	}{
+		{"", true, true},
+		{"true", false, true},
+		{"1", false, true},
+		{"yes", false, true},
+		{"on", false, true},
+		{"false", true, false},
+		{"0", true, false},
+		{"no", true, false},
+		{"off", true, false},
+		{"TRUE", false, true},
+		{"invalid", true, true},
+	}
+
+	for _, tc := range cases {
+		t.Setenv("TEST_BOOL", tc.value)
+		if got := envBool("TEST_BOOL", tc.fallback); got != tc.want {
+			t.Errorf("envBool(%q, %v) = %v, want %v", tc.value, tc.fallback, got, tc.want)
+		}
+	}
+}
+
+func TestDisableUIHidesPages(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("DISABLE_UI", "true")
+	t.Setenv("BASE_PATH", "")
+	loadConfig()
+	defer func() { config = Config{} }()
+
+	r := setupRouter()
+
+	for _, path := range []string{"/", "/docs", "/create"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("%s: expected status %d, got %d", path, http.StatusNotFound, w.Code)
+		}
+		if !strings.Contains(w.Header().Get("Content-Type"), "application/json") {
+			t.Fatalf("%s: expected JSON response, got %q", path, w.Header().Get("Content-Type"))
+		}
+	}
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("/health: expected status %d, got %d", http.StatusOK, w.Code)
+	}
+}
+
+func TestRenderShortLinkNotFoundReturnsJSONWhenUIDisabled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("DISABLE_UI", "true")
+	t.Setenv("BASE_PATH", "")
+	loadConfig()
+	defer func() { config = Config{} }()
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/missing", nil)
+	c.Request.Header.Set("Accept", "text/html")
+
+	renderShortLinkNotFound(c)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, w.Code)
+	}
+	if !strings.Contains(w.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("expected JSON response, got %q", w.Header().Get("Content-Type"))
+	}
+}
+
 func TestRenderShortLinkNotFoundForJSON(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

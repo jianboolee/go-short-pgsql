@@ -41,6 +41,7 @@ type Config struct {
 	DatabaseURL string // PostgreSQL 连接字符串（由 POSTGRES_* 拆分配置生成）
 	CodeLength  int    // 短链接码长度，默认 4
 	APISecret   string // API Secret，如果设置则创建短链接时需要验证
+	DisableUI   bool   // 是否禁用前端界面，仅提供接口访问
 }
 
 var db *gorm.DB
@@ -71,6 +72,8 @@ func loadConfig() {
 	config.DatabaseURL = buildDatabaseURL()
 
 	config.APISecret = os.Getenv("API_SECRET")
+
+	config.DisableUI = envBool("DISABLE_UI", false)
 
 	// 读取短链接码长度，默认 4
 	codeLengthStr := os.Getenv("CODE_LENGTH")
@@ -116,6 +119,21 @@ func envOrDefault(key, fallback string) string {
 	return value
 }
 
+func envBool(key string, fallback bool) bool {
+	value := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	switch value {
+	case "":
+		return fallback
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		log.Printf("无效的 %s 配置 %q，使用默认值 %v", key, value, fallback)
+		return fallback
+	}
+}
+
 func requireAPISecret(c *gin.Context) bool {
 	if config.APISecret == "" {
 		return true
@@ -153,7 +171,7 @@ func wantsJSON(c *gin.Context) bool {
 }
 
 func renderShortLinkNotFound(c *gin.Context) {
-	if wantsJSON(c) {
+	if config.DisableUI || wantsJSON(c) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "短链接不存在"})
 		return
 	}
@@ -358,27 +376,33 @@ func docs(c *gin.Context) {
 	}
 }
 
-func main() {
-	// 加载配置
-	loadConfig()
+func uiDisabled(c *gin.Context) {
+	c.JSON(http.StatusNotFound, gin.H{"error": "界面已禁用"})
+}
 
-	initDB()
-
+func setupRouter() *gin.Engine {
 	r := gin.Default()
 
-	// 根路径
-	r.GET("/", root)
+	if config.DisableUI {
+		// 禁用界面时，前端页面路径统一返回 404
+		r.GET("/", uiDisabled)
+		r.GET("/docs", uiDisabled)
+		r.GET("/create", uiDisabled)
+	} else {
+		// 根路径
+		r.GET("/", root)
+
+		// 使用说明
+		r.GET("/docs", docs)
+
+		// 短链接生成器（图形界面）
+		r.GET("/create", renderCreatePage)
+	}
 
 	// 健康检查
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
-
-	// 使用说明
-	r.GET("/docs", docs)
-
-	// 短链接生成器（图形界面）
-	r.GET("/create", renderCreatePage)
 
 	// 创建短链接
 	r.POST("/shorten", createShortLink)
@@ -386,9 +410,25 @@ func main() {
 	// 短链接访问路径
 	r.GET(config.BasePath+":code", redirect)
 
+	return r
+}
+
+func main() {
+	// 加载配置
+	loadConfig()
+
+	initDB()
+
+	r := setupRouter()
+
 	addr := ":" + config.Port
 	fmt.Printf("服务启动在 %s\n", addr)
 	fmt.Printf("域名: %s\n", config.Domain)
 	fmt.Printf("基础路径: %s\n", config.BasePath)
+	if config.DisableUI {
+		fmt.Println("前端界面: 已禁用（仅提供接口访问）")
+	} else {
+		fmt.Println("前端界面: 已启用")
+	}
 	log.Fatal(r.Run(addr))
 }

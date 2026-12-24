@@ -140,6 +140,7 @@ http://localhost:8100/docs
 | `POSTGRES_SSLMODE` | PostgreSQL SSL 模式 | `disable` |
 | `CODE_LENGTH` | 短链接码长度 | `4` |
 | `API_SECRET` | API Secret；为空时不限制，设置后创建短链接需要 `X-API-Secret` 请求头 | 空 |
+| `DISABLE_UI` | 是否禁用前端界面；设为 `true` 时关闭 `/`、`/docs`、`/create`，仅提供接口访问 | `false` |
 
 ## 创建短链接
 
