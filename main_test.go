@@ -12,6 +12,8 @@ import (
 
 func TestRenderShortLinkNotFoundForBrowser(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	config.EnableUI = true
+	defer func() { config = Config{} }()
 
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -97,9 +99,9 @@ func TestEnvBool(t *testing.T) {
 	}
 }
 
-func TestDisableUIHidesPages(t *testing.T) {
+func TestEnableUIDefaultFalseHidesPages(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	t.Setenv("DISABLE_UI", "true")
+	t.Setenv("ENABLE", "")
 	t.Setenv("BASE_PATH", "")
 	loadConfig()
 	defer func() { config = Config{} }()
@@ -128,7 +130,7 @@ func TestDisableUIHidesPages(t *testing.T) {
 
 func TestRenderShortLinkNotFoundReturnsJSONWhenUIDisabled(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	t.Setenv("DISABLE_UI", "true")
+	t.Setenv("ENABLE", "false")
 	t.Setenv("BASE_PATH", "")
 	loadConfig()
 	defer func() { config = Config{} }()
@@ -150,6 +152,8 @@ func TestRenderShortLinkNotFoundReturnsJSONWhenUIDisabled(t *testing.T) {
 
 func TestRenderShortLinkNotFoundForJSON(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	config.EnableUI = true
+	defer func() { config = Config{} }()
 
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)

@@ -32,7 +32,7 @@ export POSTGRES_PASSWORD=postgres
 export POSTGRES_DB=go_short
 export CODE_LENGTH=4
 export API_SECRET=
-export DISABLE_UI=false
+export ENABLE=false
 ```
 
 4. 运行服务
@@ -69,7 +69,7 @@ curl http://localhost:8080/1
 - `POSTGRES_SSLMODE` - PostgreSQL SSL 模式（可选，默认 `disable`）
 - `CODE_LENGTH` - 短链接码长度（可选，默认 4）
 - `API_SECRET` - API Secret（可选，默认空；如果设置，创建短链接时需要请求头 `X-API-Secret`）
-- `DISABLE_UI` - 是否禁用前端界面（可选，默认 `false`；设为 `true` 时关闭 `/`、`/docs`、`/create` 等页面，仅提供接口访问，短链接不存在的响应也统一为 JSON）
+- `ENABLE` - 是否启用前端界面（可选，默认 `false`；设为 `true` 时启用 `/`、`/docs`、`/create` 等页面，为 `false` 时仅提供接口访问，短链接不存在的响应统一为 JSON）
 
 ## API 接口
 

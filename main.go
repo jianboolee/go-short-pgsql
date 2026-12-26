@@ -41,7 +41,7 @@ type Config struct {
 	DatabaseURL string // PostgreSQL 连接字符串（由 POSTGRES_* 拆分配置生成）
 	CodeLength  int    // 短链接码长度，默认 4
 	APISecret   string // API Secret，如果设置则创建短链接时需要验证
-	DisableUI   bool   // 是否禁用前端界面，仅提供接口访问
+	EnableUI    bool   // 是否启用前端界面，默认 false，仅提供接口访问
 }
 
 var db *gorm.DB
@@ -73,7 +73,7 @@ func loadConfig() {
 
 	config.APISecret = os.Getenv("API_SECRET")
 
-	config.DisableUI = envBool("DISABLE_UI", false)
+	config.EnableUI = envBool("ENABLE", false)
 
 	// 读取短链接码长度，默认 4
 	codeLengthStr := os.Getenv("CODE_LENGTH")
@@ -171,7 +171,7 @@ func wantsJSON(c *gin.Context) bool {
 }
 
 func renderShortLinkNotFound(c *gin.Context) {
-	if config.DisableUI || wantsJSON(c) {
+	if !config.EnableUI || wantsJSON(c) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "短链接不存在"})
 		return
 	}
@@ -377,14 +377,14 @@ func docs(c *gin.Context) {
 }
 
 func uiDisabled(c *gin.Context) {
-	c.JSON(http.StatusNotFound, gin.H{"error": "界面已禁用"})
+	c.JSON(http.StatusNotFound, gin.H{"error": "界面未启用"})
 }
 
 func setupRouter() *gin.Engine {
 	r := gin.Default()
 
-	if config.DisableUI {
-		// 禁用界面时，前端页面路径统一返回 404
+	if !config.EnableUI {
+		// 未启用界面时，前端页面路径统一返回 404
 		r.GET("/", uiDisabled)
 		r.GET("/docs", uiDisabled)
 		r.GET("/create", uiDisabled)
@@ -425,10 +425,10 @@ func main() {
 	fmt.Printf("服务启动在 %s\n", addr)
 	fmt.Printf("域名: %s\n", config.Domain)
 	fmt.Printf("基础路径: %s\n", config.BasePath)
-	if config.DisableUI {
-		fmt.Println("前端界面: 已禁用（仅提供接口访问）")
-	} else {
+	if config.EnableUI {
 		fmt.Println("前端界面: 已启用")
+	} else {
+		fmt.Println("前端界面: 未启用（仅提供接口访问）")
 	}
 	log.Fatal(r.Run(addr))
 }

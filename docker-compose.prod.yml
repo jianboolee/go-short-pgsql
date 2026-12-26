@@ -14,7 +14,7 @@
 #     BASE_PATH          短链接基础路径，默认空（根路径 /）
 #     CODE_LENGTH        短链接码长度，默认 4
 #     API_SECRET         API 密钥，默认空（不限制创建）
-#     DISABLE_UI         是否禁用前端界面，默认 false
+#     ENABLE             是否启用前端界面，默认 false
 #     POSTGRES_PORT      默认 5432
 #     POSTGRES_USER      默认 postgres
 #     POSTGRES_DB        默认 go_short
@@ -34,7 +34,7 @@ services:
       - PORT=8080
       - CODE_LENGTH=${CODE_LENGTH:-4}
       - API_SECRET=${API_SECRET:-}
-      - DISABLE_UI=${DISABLE_UI:-false}
+      - ENABLE=${ENABLE:-false}
       - POSTGRES_HOST=${POSTGRES_HOST}
       - POSTGRES_PORT=${POSTGRES_PORT:-5432}
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
